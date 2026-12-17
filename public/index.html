@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAB 1 - Computer Vision Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0b1120;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .badge { font-size: 12px; color: var(--accent); background: rgba(56, 189, 248, 0.12); padding: 4px 10px; border-radius: 999px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      padding: 20px 24px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    h2 { margin: 0 0 14px; font-size: 15px; color: var(--accent); }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, button {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 700px) { .preview-grid { grid-template-columns: 1fr; } }
+    .img-box {
+      background: #0b1120;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .img-box img { max-width: 100%; max-height: 420px; border-radius: 6px; object-fit: contain; }
+    .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .hidden { display: none; }
+    .download-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: var(--accent);
+      font-size: 13px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LAB 1 — Xử lý ảnh OpenCV &amp; Pillow</h1>
+    <span class="badge" id="statusBadge">Đang kiểm tra API...</span>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <h2>1. Nguồn ảnh &amp; Thao tác</h2>
+      <label for="imageInput">Chọn ảnh từ máy tính</label>
+      <input type="file" id="imageInput" accept="image/*" />
+      <button class="secondary" id="useSampleBtn" type="button">Dùng ảnh mẫu có sẵn</button>
+
+      <label for="operation">Chức năng xử lý (Bài 2 - Bài 5)</label>
+      <select id="operation">
+        <option value="convert_format">2. Đọc &amp; Lưu định dạng khác</option>
+        <option value="color_space">3. Chuyển đổi không gian màu</option>
+        <option value="crop">4a. Cắt xén ảnh (Crop)</option>
+        <option value="resize">4b. Thay đổi kích thước (Resize)</option>
+        <option value="draw">5. Vẽ hình &amp; Thêm văn bản</option>
+      </select>
+
+      <div id="paramsFormat">
+        <label for="outputFormat">Định dạng xuất</label>
+        <select id="outputFormat">
+          <option value="png">PNG (.png)</option>
+          <option value="jpg">JPEG (.jpg)</option>
+          <option value="webp">WebP (.webp)</option>
+          <option value="bmp">BMP (.bmp)</option>
+        </select>
+      </div>
+
+      <div id="paramsColor" class="hidden">
+        <label for="colorSpace">Không gian màu đích</label>
+        <select id="colorSpace">
+          <option value="GRAY">Grayscale</option>
+          <option value="RGB">RGB</option>
+          <option value="HSV">HSV</option>
+          <option value="LAB">LAB</option>
+        </select>
+      </div>
+
+      <div id="paramsCrop" class="hidden">
+        <div class="row">
+          <div><label>x1</label><input type="number" id="x1" value="50" /></div>
+          <div><label>y1</label><input type="number" id="y1" value="50" /></div>
+          <div><label>x2</label><input type="number" id="x2" value="350" /></div>
+          <div><label>y2</label><input type="number" id="y2" value="280" /></div>
+        </div>
+      </div>
+
+      <div id="paramsResize" class="hidden">
+        <label for="resizeMode">Chế độ</label>
+        <select id="resizeMode">
+          <option value="scale">Theo tỷ lệ (Scale)</option>
+          <option value="fixed">Kích thước cố định (W x H)</option>
+        </select>
+        <div id="scaleBox">
+          <label>Tỷ lệ (vd: 0.5, 1.5)</label>
+          <input type="number" step="0.1" id="scaleVal" value="0.5" />
+        </div>
+        <div id="fixedBox" class="row hidden">
+          <div><label>Width</label><input type="number" id="widthVal" value="320" /></div>
+          <div><label>Height</label><input type="number" id="heightVal" value="240" /></div>
+        </div>
+      </div>
+
+      <div id="paramsDraw" class="hidden">
+        <label for="drawShape">Đối tượng vẽ</label>
+        <select id="drawShape">
+          <option value="rectangle">Hình chữ nhật (Rectangle)</option>
+          <option value="circle">Hình tròn (Circle)</option>
+          <option value="line">Đường thẳng (Line)</option>
+          <option value="text">Văn bản (Text)</option>
+        </select>
+        <div class="row">
+          <div><label>Màu sắc</label><input type="color" id="drawColor" value="#ef4444" /></div>
+          <div><label>Độ dày</label><input type="number" id="thickness" value="3" min="1" /></div>
+        </div>
+        <div id="textBox" class="hidden">
+          <label>Nội dung chữ</label>
+          <input type="text" id="textContent" value="LAB 1 OpenCV" />
+          <label>Cỡ chữ (Font Scale)</label>
+          <input type="number" step="0.1" id="fontScale" value="1.0" />
+        </div>
+      </div>
+
+      <button class="primary" id="runBtn" type="button">Thực hiện xử lý</button>
+    </section>
+
+    <section class="card">
+      <h2>Kết quả trực quan</h2>
+      <div class="preview-grid">
+        <div>
+          <div class="img-box"><img id="origPreview" alt="Ảnh gốc" /></div>
+          <div class="meta" id="origMeta">Chưa chọn ảnh</div>
+        </div>
+        <div>
+          <div class="img-box"><img id="resPreview" alt="Ảnh kết quả" /></div>
+          <div class="meta" id="resMeta">Chờ xử lý...</div>
+          <a id="downloadBtn" class="download-link hidden" download="result.png">Tải ảnh kết quả</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let selectedFile = null;
+    let useSample = true;
+
+    const opSelect = document.getElementById("operation");
+    const resizeMode = document.getElementById("resizeMode");
+    const drawShape = document.getElementById("drawShape");
+
+    function updateVisibility() {
+      const op = opSelect.value;
+      document.getElementById("paramsFormat").classList.toggle("hidden", op !== "convert_format");
+      document.getElementById("paramsColor").classList.toggle("hidden", op !== "color_space");
+      document.getElementById("paramsCrop").classList.toggle("hidden", op !== "crop" && op !== "draw");
+      document.getElementById("paramsResize").classList.toggle("hidden", op !== "resize");
+      document.getElementById("paramsDraw").classList.toggle("hidden", op !== "draw");
+      document.getElementById("scaleBox").classList.toggle("hidden", resizeMode.value !== "scale");
+      document.getElementById("fixedBox").classList.toggle("hidden", resizeMode.value !== "fixed");
+      document.getElementById("textBox").classList.toggle("hidden", drawShape.value !== "text");
+    }
+
+    opSelect.addEventListener("change", updateVisibility);
+    resizeMode.addEventListener("change", updateVisibility);
+    drawShape.addEventListener("change", updateVisibility);
+
+    document.getElementById("imageInput").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      selectedFile = f;
+      useSample = false;
+      document.getElementById("origPreview").src = URL.createObjectURL(f);
+      document.getElementById("origMeta").textContent = `Tệp: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+    });
+
+    document.getElementById("useSampleBtn").addEventListener("click", async () => {
+      selectedFile = null;
+      useSample = true;
+      await runProcess("original", "origPreview", "origMeta");
+    });
+
+    async function runProcess(overrideOp = null, targetImgId = "resPreview", targetMetaId = "resMeta") {
+      const fd = new FormData();
+      if (selectedFile) fd.append("file", selectedFile);
+      fd.append("use_sample", String(useSample));
+      fd.append("operation", overrideOp || opSelect.value);
+      fd.append("output_format", document.getElementById("outputFormat").value);
+      fd.append("color_space", document.getElementById("colorSpace").value);
+      fd.append("x1", document.getElementById("x1").value);
+      fd.append("y1", document.getElementById("y1").value);
+      fd.append("x2", document.getElementById("x2").value);
+      fd.append("y2", document.getElementById("y2").value);
+      fd.append("resize_mode", resizeMode.value);
+      fd.append("scale", document.getElementById("scaleVal").value);
+      fd.append("width", document.getElementById("widthVal").value);
+      fd.append("height", document.getElementById("heightVal").value);
+      fd.append("draw_shape", drawShape.value);
+      fd.append("draw_color", document.getElementById("drawColor").value);
+      fd.append("thickness", document.getElementById("thickness").value);
+      fd.append("text_content", document.getElementById("textContent").value);
+      fd.append("font_scale", document.getElementById("fontScale").value);
+
+      const res = await fetch("/api/process", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Có lỗi xảy ra");
+        return;
+      }
+      document.getElementById(targetImgId).src = data.image_base64;
+      document.getElementById(targetMetaId).textContent =
+        `${data.width}x${data.height} px | ${data.channels} kênh | ${data.format.toUpperCase()} (${data.size_kb} KB)`;
+
+      if (targetImgId === "resPreview") {
+        const dl = document.getElementById("downloadBtn");
+        dl.href = data.image_base64;
+        dl.download = `lab1_result.${data.format}`;
+        dl.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("runBtn").addEventListener("click", () => runProcess());
+
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => {
+        document.getElementById("statusBadge").textContent = `OpenCV ${d.opencv} | Pillow ${d.pillow}`;
+        return runProcess("original", "origPreview", "origMeta");
+      })
+      .catch(() => {
+        document.getElementById("statusBadge").textContent = "API chưa kết nối";
+      });
+
+    updateVisibility();
+  </script>
+</body>
+</html>
