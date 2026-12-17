@@ -1,6 +1,7 @@
 """Endpoint /api/process cho Vercel và local FastAPI."""
 
 import base64
+import json
 import sys
 from pathlib import Path
 from typing import Optional
@@ -58,6 +59,7 @@ async def process_image(
     thickness: int = Form(3),
     text_content: str = Form("LAB 1 OpenCV"),
     font_scale: float = Form(1.0),
+    annotations: Optional[str] = Form(None),
 ):
     """Xử lý ảnh theo từng bài tập trong LAB 1 và trả về ảnh base64 + thông số."""
     try:
@@ -88,25 +90,51 @@ async def process_image(
             else:
                 result = resize_image(img_bgr, width=width, height=height)
         elif operation == "draw":
-            bgr_color = _parse_hex_bgr(draw_color)
-            if draw_shape == "line":
-                result = draw_line(img_bgr, (x1, y1), (x2, y2), color_bgr=bgr_color, thickness=thickness)
-            elif draw_shape == "circle":
-                radius = max(10, abs(x2 - x1) // 2)
-                result = draw_circle(img_bgr, (x1, y1), radius, color_bgr=bgr_color, thickness=thickness)
-            elif draw_shape == "rectangle":
-                result = draw_rectangle(img_bgr, (x1, y1), (x2, y2), color_bgr=bgr_color, thickness=thickness)
-            elif draw_shape == "text":
-                result = draw_text(
-                    img_bgr,
-                    text_content,
-                    (x1, y1),
-                    font_scale=font_scale,
-                    color_bgr=bgr_color,
-                    thickness=thickness,
-                )
+            if annotations:
+                items = json.loads(annotations)
+                result = img_bgr.copy()
+                for item in items:
+                    shape = item.get("type")
+                    bgr = _parse_hex_bgr(item.get("color", "#ef4444"))
+                    thick = int(item.get("thickness", 3))
+                    ix1, iy1 = int(item.get("x1", 0)), int(item.get("y1", 0))
+                    ix2, iy2 = int(item.get("x2", 0)), int(item.get("y2", 0))
+                    if shape == "line":
+                        result = draw_line(result, (ix1, iy1), (ix2, iy2), color_bgr=bgr, thickness=thick)
+                    elif shape == "circle":
+                        radius = max(5, int(item.get("radius", 30)))
+                        result = draw_circle(result, (ix1, iy1), radius, color_bgr=bgr, thickness=thick)
+                    elif shape == "rectangle":
+                        result = draw_rectangle(result, (ix1, iy1), (ix2, iy2), color_bgr=bgr, thickness=thick)
+                    elif shape == "text":
+                        result = draw_text(
+                            result,
+                            item.get("text", "Text"),
+                            (ix1, iy1),
+                            font_scale=float(item.get("fontScale", 1.0)),
+                            color_bgr=bgr,
+                            thickness=thick,
+                        )
             else:
-                raise HTTPException(status_code=400, detail=f"Hình vẽ không hợp lệ: {draw_shape}")
+                bgr_color = _parse_hex_bgr(draw_color)
+                if draw_shape == "line":
+                    result = draw_line(img_bgr, (x1, y1), (x2, y2), color_bgr=bgr_color, thickness=thickness)
+                elif draw_shape == "circle":
+                    radius = max(10, abs(x2 - x1) // 2)
+                    result = draw_circle(img_bgr, (x1, y1), radius, color_bgr=bgr_color, thickness=thickness)
+                elif draw_shape == "rectangle":
+                    result = draw_rectangle(img_bgr, (x1, y1), (x2, y2), color_bgr=bgr_color, thickness=thickness)
+                elif draw_shape == "text":
+                    result = draw_text(
+                        img_bgr,
+                        text_content,
+                        (x1, y1),
+                        font_scale=font_scale,
+                        color_bgr=bgr_color,
+                        thickness=thickness,
+                    )
+                else:
+                    raise HTTPException(status_code=400, detail=f"Hình vẽ không hợp lệ: {draw_shape}")
         else:
             raise HTTPException(status_code=400, detail=f"Thao tác không hợp lệ: {operation}")
 

@@ -17,7 +17,7 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
     header {
-      padding: 16px 24px;
+      padding: 14px 24px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
@@ -31,17 +31,17 @@
       grid-template-columns: 340px 1fr;
       gap: 20px;
       padding: 20px 24px;
-      max-width: 1400px;
+      max-width: 1440px;
       margin: 0 auto;
     }
-    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 18px;
     }
-    h2 { margin: 0 0 14px; font-size: 15px; color: var(--accent); }
+    h2 { margin: 0 0 12px; font-size: 15px; color: var(--accent); }
     label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
     input, select, button {
       width: 100%;
@@ -51,6 +51,11 @@
       background: #0f172a;
       color: var(--text);
       font-size: 13px;
+    }
+    input[type="color"] {
+      padding: 2px;
+      height: 36px;
+      cursor: pointer;
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     button.primary {
@@ -68,22 +73,67 @@
       cursor: pointer;
       margin-top: 8px;
     }
-    .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 700px) { .preview-grid { grid-template-columns: 1fr; } }
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .tool-btn {
+      padding: 7px 6px;
+      font-size: 12px;
+      cursor: pointer;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      text-align: center;
+    }
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .swatch-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.1); }
+    .preview-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    @media (max-width: 780px) { .preview-grid { grid-template-columns: 1fr; } }
     .img-box {
       background: #0b1120;
       border: 1px dashed var(--border);
       border-radius: 10px;
-      min-height: 300px;
+      min-height: 360px;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 12px;
+      padding: 10px;
       overflow: hidden;
+      position: relative;
     }
-    .img-box img { max-width: 100%; max-height: 420px; border-radius: 6px; object-fit: contain; }
-    .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .img-box img, .img-box canvas {
+      max-width: 100%;
+      max-height: 500px;
+      border-radius: 6px;
+      display: block;
+    }
+    #editorCanvas { cursor: crosshair; touch-action: none; }
+    .meta { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .hint { font-size: 12px; color: #cbd5e1; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 8px 10px; border-radius: 8px; margin-top: 10px; line-height: 1.4; }
     .hidden { display: none; }
     .download-link {
       display: inline-block;
@@ -91,13 +141,14 @@
       color: var(--accent);
       font-size: 13px;
       text-decoration: none;
+      font-weight: 600;
     }
   </style>
 </head>
 <body>
   <header>
     <h1>LAB 1 — Xử lý ảnh OpenCV &amp; Pillow</h1>
-    <span class="badge" id="statusBadge">Đang kiểm tra API...</span>
+    <span class="badge" id="statusBadge">Đang kết nối API...</span>
   </header>
 
   <main class="layout">
@@ -111,9 +162,9 @@
       <select id="operation">
         <option value="convert_format">2. Đọc &amp; Lưu định dạng khác</option>
         <option value="color_space">3. Chuyển đổi không gian màu</option>
-        <option value="crop">4a. Cắt xén ảnh (Crop)</option>
+        <option value="crop">4a. Cắt xén ảnh (Kéo trực tiếp)</option>
         <option value="resize">4b. Thay đổi kích thước (Resize)</option>
-        <option value="draw">5. Vẽ hình &amp; Thêm văn bản</option>
+        <option value="draw">5. Vẽ &amp; Di chuyển trực tiếp (Markup)</option>
       </select>
 
       <div id="paramsFormat">
@@ -137,12 +188,10 @@
       </div>
 
       <div id="paramsCrop" class="hidden">
-        <div class="row">
-          <div><label>x1</label><input type="number" id="x1" value="50" /></div>
-          <div><label>y1</label><input type="number" id="y1" value="50" /></div>
-          <div><label>x2</label><input type="number" id="x2" value="350" /></div>
-          <div><label>y2</label><input type="number" id="y2" value="280" /></div>
+        <div class="hint">
+          Kéo trực tiếp trên ảnh bên phải để chọn vùng cắt, kéo ở giữa để di chuyển khung hoặc kéo 4 góc để chỉnh kích thước.
         </div>
+        <div class="meta" id="cropInfo">Vùng cắt: 50, 50 → 350, 280</div>
       </div>
 
       <div id="paramsResize" class="hidden">
@@ -162,39 +211,61 @@
       </div>
 
       <div id="paramsDraw" class="hidden">
-        <label for="drawShape">Đối tượng vẽ</label>
-        <select id="drawShape">
-          <option value="rectangle">Hình chữ nhật (Rectangle)</option>
-          <option value="circle">Hình tròn (Circle)</option>
-          <option value="line">Đường thẳng (Line)</option>
-          <option value="text">Văn bản (Text)</option>
-        </select>
-        <div class="row">
-          <div><label>Màu sắc</label><input type="color" id="drawColor" value="#ef4444" /></div>
-          <div><label>Độ dày</label><input type="number" id="thickness" value="3" min="1" /></div>
+        <label>Công cụ (như Markup iPhone)</label>
+        <div class="tool-grid" id="toolGrid">
+          <button type="button" class="tool-btn active" data-tool="move">✋ Di chuyển</button>
+          <button type="button" class="tool-btn" data-tool="rectangle">▭ Chữ nhật</button>
+          <button type="button" class="tool-btn" data-tool="circle">◯ Hình tròn</button>
+          <button type="button" class="tool-btn" data-tool="line">╱ Đường</button>
+          <button type="button" class="tool-btn" data-tool="text">T Văn bản</button>
         </div>
+
+        <label>Màu sắc</label>
+        <div class="swatch-row">
+          <button type="button" class="swatch active" style="background:#ef4444" data-color="#ef4444"></button>
+          <button type="button" class="swatch" style="background:#facc15" data-color="#facc15"></button>
+          <button type="button" class="swatch" style="background:#22c55e" data-color="#22c55e"></button>
+          <button type="button" class="swatch" style="background:#38bdf8" data-color="#38bdf8"></button>
+          <button type="button" class="swatch" style="background:#ffffff" data-color="#ffffff"></button>
+          <button type="button" class="swatch" style="background:#000000" data-color="#000000"></button>
+          <input type="color" id="drawColor" value="#ef4444" style="width:44px" />
+        </div>
+
+        <div class="row">
+          <div><label>Độ dày nét</label><input type="number" id="thickness" value="4" min="1" max="30" /></div>
+          <div id="fontScaleWrap" class="hidden"><label>Cỡ chữ</label><input type="number" step="0.2" id="fontScale" value="1.2" min="0.4" /></div>
+        </div>
+
         <div id="textBox" class="hidden">
-          <label>Nội dung chữ</label>
+          <label>Nội dung chữ (click lên ảnh để đặt)</label>
           <input type="text" id="textContent" value="LAB 1 OpenCV" />
-          <label>Cỡ chữ (Font Scale)</label>
-          <input type="number" step="0.1" id="fontScale" value="1.0" />
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="secondary" id="undoBtn">↩ Hoàn tác</button>
+          <button type="button" class="secondary" id="clearBtn">🗑 Xóa hết</button>
+        </div>
+        <div class="hint">
+          Chọn hình/chữ để vẽ trực tiếp lên ảnh. Chọn <b>Di chuyển</b> để kéo hình hoặc chữ tới vị trí bất kỳ.
         </div>
       </div>
 
-      <button class="primary" id="runBtn" type="button">Thực hiện xử lý</button>
+      <button class="primary" id="runBtn" type="button">Thực hiện xử lý (OpenCV)</button>
     </section>
 
     <section class="card">
-      <h2>Kết quả trực quan</h2>
+      <h2>Bảng thao tác trực tiếp &amp; Kết quả OpenCV</h2>
       <div class="preview-grid">
         <div>
-          <div class="img-box"><img id="origPreview" alt="Ảnh gốc" /></div>
-          <div class="meta" id="origMeta">Chưa chọn ảnh</div>
+          <div class="img-box">
+            <canvas id="editorCanvas"></canvas>
+          </div>
+          <div class="meta" id="origMeta">Đang tải ảnh mẫu...</div>
         </div>
         <div>
-          <div class="img-box"><img id="resPreview" alt="Ảnh kết quả" /></div>
-          <div class="meta" id="resMeta">Chờ xử lý...</div>
-          <a id="downloadBtn" class="download-link hidden" download="result.png">Tải ảnh kết quả</a>
+          <div class="img-box"><img id="resPreview" alt="Ảnh kết quả OpenCV" /></div>
+          <div class="meta" id="resMeta">Nhấn "Thực hiện xử lý (OpenCV)" để xuất kết quả</div>
+          <a id="downloadBtn" class="download-link hidden" download="result.png">⬇ Tải ảnh kết quả</a>
         </div>
       </div>
     </section>
@@ -203,62 +274,371 @@
   <script>
     let selectedFile = null;
     let useSample = true;
+    let baseImage = new Image();
+    let imageLoaded = false;
+
+    const canvas = document.getElementById("editorCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Crop box in real image pixel coordinates
+    let cropBox = { x1: 50, y1: 50, x2: 350, y2: 280 };
+    // Markup annotations in real image pixel coordinates
+    let annotations = [];
+    let currentTool = "move";
+    let selectedIndex = -1;
+    let dragState = null; // { mode, startX, startY, origBox / origAnn, handle }
 
     const opSelect = document.getElementById("operation");
     const resizeMode = document.getElementById("resizeMode");
-    const drawShape = document.getElementById("drawShape");
 
     function updateVisibility() {
       const op = opSelect.value;
       document.getElementById("paramsFormat").classList.toggle("hidden", op !== "convert_format");
       document.getElementById("paramsColor").classList.toggle("hidden", op !== "color_space");
-      document.getElementById("paramsCrop").classList.toggle("hidden", op !== "crop" && op !== "draw");
+      document.getElementById("paramsCrop").classList.toggle("hidden", op !== "crop");
       document.getElementById("paramsResize").classList.toggle("hidden", op !== "resize");
       document.getElementById("paramsDraw").classList.toggle("hidden", op !== "draw");
       document.getElementById("scaleBox").classList.toggle("hidden", resizeMode.value !== "scale");
       document.getElementById("fixedBox").classList.toggle("hidden", resizeMode.value !== "fixed");
-      document.getElementById("textBox").classList.toggle("hidden", drawShape.value !== "text");
+      document.getElementById("textBox").classList.toggle("hidden", currentTool !== "text");
+      document.getElementById("fontScaleWrap").classList.toggle("hidden", currentTool !== "text");
+      canvas.style.cursor = op === "draw" && currentTool === "move" ? "grab" : (op === "crop" || op === "draw" ? "crosshair" : "default");
+      renderCanvas();
     }
 
     opSelect.addEventListener("change", updateVisibility);
     resizeMode.addEventListener("change", updateVisibility);
-    drawShape.addEventListener("change", updateVisibility);
+
+    document.querySelectorAll("#toolGrid .tool-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#toolGrid .tool-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTool = btn.dataset.tool;
+        if (currentTool !== "move") selectedIndex = -1;
+        updateVisibility();
+      });
+    });
+
+    const colorInput = document.getElementById("drawColor");
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+        sw.classList.add("active");
+        colorInput.value = sw.dataset.color;
+        if (selectedIndex >= 0 && annotations[selectedIndex]) {
+          annotations[selectedIndex].color = sw.dataset.color;
+          renderCanvas();
+        }
+      });
+    });
+    colorInput.addEventListener("input", () => {
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      if (selectedIndex >= 0 && annotations[selectedIndex]) {
+        annotations[selectedIndex].color = colorInput.value;
+        renderCanvas();
+      }
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      annotations.pop();
+      selectedIndex = -1;
+      renderCanvas();
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      annotations = [];
+      selectedIndex = -1;
+      renderCanvas();
+    });
+
+    function loadIntoEditor(src, metaText) {
+      baseImage = new Image();
+      baseImage.onload = () => {
+        imageLoaded = true;
+        canvas.width = baseImage.naturalWidth;
+        canvas.height = baseImage.naturalHeight;
+        cropBox = {
+          x1: Math.round(canvas.width * 0.15),
+          y1: Math.round(canvas.height * 0.15),
+          x2: Math.round(canvas.width * 0.85),
+          y2: Math.round(canvas.height * 0.85),
+        };
+        annotations = [];
+        selectedIndex = -1;
+        updateCropInfo();
+        renderCanvas();
+      };
+      baseImage.src = src;
+      document.getElementById("origMeta").textContent = metaText;
+    }
+
+    function updateCropInfo() {
+      const x1 = Math.min(cropBox.x1, cropBox.x2);
+      const y1 = Math.min(cropBox.y1, cropBox.y2);
+      const x2 = Math.max(cropBox.x1, cropBox.x2);
+      const y2 = Math.max(cropBox.y1, cropBox.y2);
+      document.getElementById("cropInfo").textContent =
+        `Vùng cắt: (${x1}, ${y1}) → (${x2}, ${y2}) | Kích thước: ${x2 - x1} × ${y2 - y1} px`;
+    }
+
+    function renderCanvas() {
+      if (!imageLoaded) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(baseImage, 0, 0);
+
+      const op = opSelect.value;
+      if (op === "crop") {
+        const x1 = Math.min(cropBox.x1, cropBox.x2);
+        const y1 = Math.min(cropBox.y1, cropBox.y2);
+        const w = Math.abs(cropBox.x2 - cropBox.x1);
+        const h = Math.abs(cropBox.y2 - cropBox.y1);
+
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(x1, y1, w, h);
+        ctx.drawImage(baseImage, x1, y1, w, h, x1, y1, w, h);
+
+        // Rule of thirds grid
+        ctx.strokeStyle = "rgba(255,255,255,0.45)";
+        ctx.lineWidth = Math.max(1, canvas.width / 500);
+        for (let i = 1; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x1 + (w * i) / 3, y1);
+          ctx.lineTo(x1 + (w * i) / 3, y1 + h);
+          ctx.moveTo(x1, y1 + (h * i) / 3);
+          ctx.lineTo(x1 + w, y1 + (h * i) / 3);
+          ctx.stroke();
+        }
+
+        // Crop border & corner handles
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = Math.max(2, canvas.width / 250);
+        ctx.strokeRect(x1, y1, w, h);
+        const hs = Math.max(10, canvas.width / 55);
+        ctx.fillStyle = "#ffffff";
+        [[x1, y1], [x1 + w, y1], [x1, y1 + h], [x1 + w, y1 + h]].forEach(([hx, hy]) => {
+          ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+        });
+        ctx.restore();
+      } else if (op === "draw") {
+        annotations.forEach((ann, idx) => {
+          ctx.save();
+          ctx.strokeStyle = ann.color;
+          ctx.fillStyle = ann.color;
+          ctx.lineWidth = ann.thickness;
+          ctx.lineCap = "round";
+
+          if (ann.type === "line") {
+            ctx.beginPath();
+            ctx.moveTo(ann.x1, ann.y1);
+            ctx.lineTo(ann.x2, ann.y2);
+            ctx.stroke();
+          } else if (ann.type === "rectangle") {
+            ctx.strokeRect(ann.x1, ann.y1, ann.x2 - ann.x1, ann.y2 - ann.y1);
+          } else if (ann.type === "circle") {
+            ctx.beginPath();
+            ctx.arc(ann.x1, ann.y1, ann.radius, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (ann.type === "text") {
+            const px = Math.round(ann.fontScale * 28);
+            ctx.font = `bold ${px}px sans-serif`;
+            ctx.fillText(ann.text, ann.x1, ann.y1);
+          }
+
+          if (idx === selectedIndex) {
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            const b = getAnnBounds(ann);
+            ctx.strokeRect(b.x1 - 6, b.y1 - 6, b.x2 - b.x1 + 12, b.y2 - b.y1 + 12);
+          }
+          ctx.restore();
+        });
+      }
+    }
+
+    function getAnnBounds(ann) {
+      if (ann.type === "circle") {
+        return { x1: ann.x1 - ann.radius, y1: ann.y1 - ann.radius, x2: ann.x1 + ann.radius, y2: ann.y1 + ann.radius };
+      }
+      if (ann.type === "text") {
+        const px = Math.round(ann.fontScale * 28);
+        const w = Math.max(40, ann.text.length * px * 0.6);
+        return { x1: ann.x1, y1: ann.y1 - px, x2: ann.x1 + w, y2: ann.y1 + 8 };
+      }
+      return {
+        x1: Math.min(ann.x1, ann.x2),
+        y1: Math.min(ann.y1, ann.y2),
+        x2: Math.max(ann.x1, ann.x2),
+        y2: Math.max(ann.y1, ann.y2),
+      };
+    }
+
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.round(((e.clientX - rect.left) / rect.width) * canvas.width),
+        y: Math.round(((e.clientY - rect.top) / rect.height) * canvas.height),
+      };
+    }
+
+    function hitCorner(pos) {
+      const x1 = Math.min(cropBox.x1, cropBox.x2);
+      const y1 = Math.min(cropBox.y1, cropBox.y2);
+      const x2 = Math.max(cropBox.x1, cropBox.x2);
+      const y2 = Math.max(cropBox.y1, cropBox.y2);
+      const tol = Math.max(18, canvas.width / 30);
+      const corners = [
+        ["nw", x1, y1],
+        ["ne", x2, y1],
+        ["sw", x1, y2],
+        ["se", x2, y2],
+      ];
+      for (const [name, cx, cy] of corners) {
+        if (Math.hypot(pos.x - cx, pos.y - cy) <= tol) return name;
+      }
+      if (pos.x >= x1 && pos.x <= x2 && pos.y >= y1 && pos.y <= y2) return "inside";
+      return "new";
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!imageLoaded) return;
+      canvas.setPointerCapture(e.pointerId);
+      const pos = getPointerPos(e);
+      const op = opSelect.value;
+
+      if (op === "crop") {
+        const hit = hitCorner(pos);
+        const norm = {
+          x1: Math.min(cropBox.x1, cropBox.x2),
+          y1: Math.min(cropBox.y1, cropBox.y2),
+          x2: Math.max(cropBox.x1, cropBox.x2),
+          y2: Math.max(cropBox.y1, cropBox.y2),
+        };
+        cropBox = norm;
+        if (hit === "new") {
+          cropBox = { x1: pos.x, y1: pos.y, x2: pos.x + 10, y2: pos.y + 10 };
+          dragState = { mode: "crop-new", startX: pos.x, startY: pos.y };
+        } else {
+          dragState = { mode: hit === "inside" ? "crop-move" : "crop-resize", handle: hit, startX: pos.x, startY: pos.y, orig: { ...norm } };
+        }
+        renderCanvas();
+      } else if (op === "draw") {
+        const thick = parseInt(document.getElementById("thickness").value, 10) || 4;
+        const color = colorInput.value;
+
+        if (currentTool === "move") {
+          selectedIndex = -1;
+          for (let i = annotations.length - 1; i >= 0; i--) {
+            const b = getAnnBounds(annotations[i]);
+            if (pos.x >= b.x1 - 12 && pos.x <= b.x2 + 12 && pos.y >= b.y1 - 12 && pos.y <= b.y2 + 12) {
+              selectedIndex = i;
+              dragState = { mode: "move-ann", startX: pos.x, startY: pos.y, orig: { ...annotations[i] } };
+              break;
+            }
+          }
+          renderCanvas();
+        } else if (currentTool === "text") {
+          const text = document.getElementById("textContent").value || "LAB 1";
+          const fontScale = parseFloat(document.getElementById("fontScale").value) || 1.2;
+          annotations.push({ type: "text", x1: pos.x, y1: pos.y, text, fontScale, color, thickness: thick });
+          selectedIndex = annotations.length - 1;
+          dragState = { mode: "move-ann", startX: pos.x, startY: pos.y, orig: { ...annotations[selectedIndex] } };
+          renderCanvas();
+        } else {
+          const newAnn =
+            currentTool === "circle"
+              ? { type: "circle", x1: pos.x, y1: pos.y, radius: 10, color, thickness: thick }
+              : { type: currentTool, x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y, color, thickness: thick };
+          annotations.push(newAnn);
+          selectedIndex = annotations.length - 1;
+          dragState = { mode: "draw-new", startX: pos.x, startY: pos.y };
+          renderCanvas();
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!dragState) return;
+      const pos = getPointerPos(e);
+      const dx = pos.x - dragState.startX;
+      const dy = pos.y - dragState.startY;
+
+      if (dragState.mode === "crop-new") {
+        cropBox.x2 = Math.max(0, Math.min(canvas.width, pos.x));
+        cropBox.y2 = Math.max(0, Math.min(canvas.height, pos.y));
+        updateCropInfo();
+      } else if (dragState.mode === "crop-move") {
+        const w = dragState.orig.x2 - dragState.orig.x1;
+        const h = dragState.orig.y2 - dragState.orig.y1;
+        const nx1 = Math.max(0, Math.min(canvas.width - w, dragState.orig.x1 + dx));
+        const ny1 = Math.max(0, Math.min(canvas.height - h, dragState.orig.y1 + dy));
+        cropBox = { x1: nx1, y1: ny1, x2: nx1 + w, y2: ny1 + h };
+        updateCropInfo();
+      } else if (dragState.mode === "crop-resize") {
+        const o = dragState.orig;
+        if (dragState.handle.includes("n")) cropBox.y1 = Math.max(0, Math.min(o.y2 - 10, pos.y));
+        if (dragState.handle.includes("s")) cropBox.y2 = Math.min(canvas.height, Math.max(o.y1 + 10, pos.y));
+        if (dragState.handle.includes("w")) cropBox.x1 = Math.max(0, Math.min(o.x2 - 10, pos.x));
+        if (dragState.handle.includes("e")) cropBox.x2 = Math.min(canvas.width, Math.max(o.x1 + 10, pos.x));
+        updateCropInfo();
+      } else if (dragState.mode === "draw-new" && selectedIndex >= 0) {
+        const ann = annotations[selectedIndex];
+        if (ann.type === "circle") {
+          ann.radius = Math.max(5, Math.round(Math.hypot(pos.x - ann.x1, pos.y - ann.y1)));
+        } else {
+          ann.x2 = pos.x;
+          ann.y2 = pos.y;
+        }
+      } else if (dragState.mode === "move-ann" && selectedIndex >= 0) {
+        const o = dragState.orig;
+        const ann = annotations[selectedIndex];
+        ann.x1 = o.x1 + dx;
+        ann.y1 = o.y1 + dy;
+        if (ann.x2 !== undefined) ann.x2 = o.x2 + dx;
+        if (ann.y2 !== undefined) ann.y2 = o.y2 + dy;
+      }
+      renderCanvas();
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      dragState = null;
+    });
 
     document.getElementById("imageInput").addEventListener("change", (e) => {
       const f = e.target.files[0];
       if (!f) return;
       selectedFile = f;
       useSample = false;
-      document.getElementById("origPreview").src = URL.createObjectURL(f);
-      document.getElementById("origMeta").textContent = `Tệp: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+      loadIntoEditor(URL.createObjectURL(f), `Tệp: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
     });
 
     document.getElementById("useSampleBtn").addEventListener("click", async () => {
       selectedFile = null;
       useSample = true;
-      await runProcess("original", "origPreview", "origMeta");
+      await runProcess("original", true);
     });
 
-    async function runProcess(overrideOp = null, targetImgId = "resPreview", targetMetaId = "resMeta") {
+    async function runProcess(overrideOp = null, loadOrig = false) {
+      const op = overrideOp || opSelect.value;
       const fd = new FormData();
       if (selectedFile) fd.append("file", selectedFile);
       fd.append("use_sample", String(useSample));
-      fd.append("operation", overrideOp || opSelect.value);
+      fd.append("operation", op);
       fd.append("output_format", document.getElementById("outputFormat").value);
       fd.append("color_space", document.getElementById("colorSpace").value);
-      fd.append("x1", document.getElementById("x1").value);
-      fd.append("y1", document.getElementById("y1").value);
-      fd.append("x2", document.getElementById("x2").value);
-      fd.append("y2", document.getElementById("y2").value);
+      fd.append("x1", Math.min(cropBox.x1, cropBox.x2));
+      fd.append("y1", Math.min(cropBox.y1, cropBox.y2));
+      fd.append("x2", Math.max(cropBox.x1, cropBox.x2));
+      fd.append("y2", Math.max(cropBox.y1, cropBox.y2));
       fd.append("resize_mode", resizeMode.value);
       fd.append("scale", document.getElementById("scaleVal").value);
       fd.append("width", document.getElementById("widthVal").value);
       fd.append("height", document.getElementById("heightVal").value);
-      fd.append("draw_shape", drawShape.value);
-      fd.append("draw_color", document.getElementById("drawColor").value);
-      fd.append("thickness", document.getElementById("thickness").value);
-      fd.append("text_content", document.getElementById("textContent").value);
-      fd.append("font_scale", document.getElementById("fontScale").value);
+      if (op === "draw") {
+        fd.append("annotations", JSON.stringify(annotations));
+      }
 
       const res = await fetch("/api/process", { method: "POST", body: fd });
       const data = await res.json();
@@ -266,16 +646,22 @@
         alert(data.detail || "Có lỗi xảy ra");
         return;
       }
-      document.getElementById(targetImgId).src = data.image_base64;
-      document.getElementById(targetMetaId).textContent =
-        `${data.width}x${data.height} px | ${data.channels} kênh | ${data.format.toUpperCase()} (${data.size_kb} KB)`;
 
-      if (targetImgId === "resPreview") {
-        const dl = document.getElementById("downloadBtn");
-        dl.href = data.image_base64;
-        dl.download = `lab1_result.${data.format}`;
-        dl.classList.remove("hidden");
+      if (loadOrig) {
+        loadIntoEditor(
+          data.image_base64,
+          `${data.width}×${data.height} px | ${data.channels} kênh | Ảnh mẫu`
+        );
+        return;
       }
+
+      document.getElementById("resPreview").src = data.image_base64;
+      document.getElementById("resMeta").textContent =
+        `${data.width}×${data.height} px | ${data.channels} kênh | ${data.format.toUpperCase()} (${data.size_kb} KB)`;
+      const dl = document.getElementById("downloadBtn");
+      dl.href = data.image_base64;
+      dl.download = `lab1_result.${data.format}`;
+      dl.classList.remove("hidden");
     }
 
     document.getElementById("runBtn").addEventListener("click", () => runProcess());
@@ -287,7 +673,7 @@
       })
       .then((d) => {
         document.getElementById("statusBadge").textContent = `OpenCV ${d.opencv} | Pillow ${d.pillow}`;
-        return runProcess("original", "origPreview", "origMeta");
+        return runProcess("original", true);
       })
       .catch(() => {
         document.getElementById("statusBadge").textContent = "API chưa kết nối";
